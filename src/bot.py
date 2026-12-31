@@ -19,7 +19,8 @@ def menu(message):
         "- Lensa (anti radiasi, bluechromic, photochromic)\n"
         "- Softlens\n"
         "- Lap kacamata\n"
-        "- Cairan kacamata")
+        "- Cairan kacamata\n\n"
+        "Alamat dan jam buka: /info")
 
 @bot.message_handler(commands=["id"])
 def cek_id(message):
@@ -50,7 +51,14 @@ def hapus(message):
     hapus_stok(nama)
     bot.reply_to(message, f"{nama} dihapus.")
 
-# harus paling bawah: menangkap ketikan bebas pelanggan
+@bot.message_handler(commands=["info"])
+@bot.message_handler(func=lambda m: any(k in (m.text or "").lower() for k in ["alamat", "jam", "buka"]))
+def info(message):
+    bot.reply_to(message,
+        "Alamat: Kejawang RT 01/01, Sruweng\n"
+        "Telp/WA: 0813 8263 0921\n"
+        "Buka: setiap hari, 07.00 - 20.00 WIB")
+
 # harus paling bawah: menangkap ketikan bebas pelanggan
 @bot.message_handler(content_types=["text"])
 def cari(message):
@@ -63,7 +71,7 @@ def cari(message):
         bot.reply_to(message, "Maaf, barang itu belum ada. Ketik /menu untuk lihat daftar.")
         return
     cocok = [nama for nama in data if skor[nama] == tertinggi]
-    if len(cocok) > 1:  # misalnya cuma ketik "lensa"
+    if len(cocok) > 1:
         bot.reply_to(message, "Pilih salah satu, ketik lengkap:\n- " + "\n- ".join(cocok))
         return
     nama = cocok[0]
@@ -73,7 +81,7 @@ def cari(message):
     tombol = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
     tombol.add(*[str(i) for i in range(1, min(data[nama], 5) + 1)])
     bot.reply_to(message, f"{nama} tersedia ({data[nama]}). Mau berapa?", reply_markup=tombol)
-    bot.register_next_step_handler(message, pilih_jumlah, nama)  # tunggu jawaban
+    bot.register_next_step_handler(message, pilih_jumlah, nama)
 
 def pilih_jumlah(message, nama):
     hapus_tombol = telebot.types.ReplyKeyboardRemove()
@@ -82,7 +90,10 @@ def pilih_jumlah(message, nama):
     if not teks.isdecimal() or not 1 <= int(teks) <= sisa:
         bot.reply_to(message, "Dibatalkan, jumlahnya tidak sesuai. Ketik nama barang lagi.", reply_markup=hapus_tombol)
         return
-    bot.reply_to(message, f"Pesanan {teks} {nama} dicatat, tunggu konfirmasi admin.", reply_markup=hapus_tombol)
+    bot.reply_to(message,
+        f"Pesanan {teks} {nama} dicatat.\n"
+        "Silakan hubungi TLP/WA 0813 8263 0921 untuk konfirmasi pesanan.",
+        reply_markup=hapus_tombol)
     if ADMIN_ID:
         pembeli = message.from_user.username or message.from_user.first_name
         bot.send_message(ADMIN_ID, f"Pesanan baru dari {pembeli}: {teks} {nama}")
