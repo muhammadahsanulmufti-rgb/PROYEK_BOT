@@ -51,21 +51,41 @@ def hapus(message):
     bot.reply_to(message, f"{nama} dihapus.")
 
 # harus paling bawah: menangkap ketikan bebas pelanggan
+# harus paling bawah: menangkap ketikan bebas pelanggan
 @bot.message_handler(content_types=["text"])
 def cari(message):
     teks = message.text.lower().replace("photocromic", "photochromic")
-    kata = set(re.findall(r"\w+", teks))  # ambil kata, buang tanda baca
+    kata = set(re.findall(r"\w+", teks))
     data = baca()
     skor = {nama: len(kata & set(nama.split())) for nama in data}
     tertinggi = max(skor.values(), default=0)
     if tertinggi == 0:
         bot.reply_to(message, "Maaf, barang itu belum ada. Ketik /menu untuk lihat daftar.")
         return
-    hasil = []
-    for nama, jumlah in data.items():
-        if skor[nama] == tertinggi:  # yang paling cocok saja
-            status = f"tersedia ({jumlah})" if jumlah > 0 else "sedang habis"
-            hasil.append(f"- {nama}: {status}")
-    bot.reply_to(message, "\n".join(hasil))
+    cocok = [nama for nama in data if skor[nama] == tertinggi]
+    if len(cocok) > 1:  # misalnya cuma ketik "lensa"
+        bot.reply_to(message, "Pilih salah satu, ketik lengkap:\n- " + "\n- ".join(cocok))
+        return
+    nama = cocok[0]
+    if data[nama] <= 0:
+        bot.reply_to(message, f"{nama} sedang habis.")
+        return
+    tombol = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, one_time_keyboard=True)
+    tombol.add(*[str(i) for i in range(1, min(data[nama], 5) + 1)])
+    bot.reply_to(message, f"{nama} tersedia ({data[nama]}). Mau berapa?", reply_markup=tombol)
+    bot.register_next_step_handler(message, pilih_jumlah, nama)  # tunggu jawaban
+
+def pilih_jumlah(message, nama):
+    hapus_tombol = telebot.types.ReplyKeyboardRemove()
+    teks = message.text or ""
+    sisa = baca().get(nama, 0)
+    if not teks.isdecimal() or not 1 <= int(teks) <= sisa:
+        bot.reply_to(message, "Dibatalkan, jumlahnya tidak sesuai. Ketik nama barang lagi.", reply_markup=hapus_tombol)
+        return
+    bot.reply_to(message, f"Pesanan {teks} {nama} dicatat, tunggu konfirmasi admin.", reply_markup=hapus_tombol)
+    if ADMIN_ID:
+        pembeli = message.from_user.username or message.from_user.first_name
+        bot.send_message(ADMIN_ID, f"Pesanan baru dari {pembeli}: {teks} {nama}")
 
 print("Bot berjalan...")
+bot.infinity_polling()
